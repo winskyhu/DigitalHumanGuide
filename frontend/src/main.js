@@ -1,32 +1,35 @@
 /**
- * 展厅数字人讲解员 - 主入口文件
- * Three.js 3D渲染 + WebSocket通信 + 交互控制
+ * 展厅数字人讲解员 - 主入口文件（Phase 3更新）
+ * 集成交互状态机、音频播放器、WebSocket客户端、触摸交互
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { WalkController } from './walkController.js';
+import { InteractionStateMachine, InteractionMode } from './interactionStateMachine.js';
+import { AudioPlayer } from './audioPlayer.js';
+import { WSClient } from './wsClient.js';
+import { TouchInteractionHandler } from './touchInteraction.js';
 
 // ==================== 配置 ====================
 const CONFIG = {
     wsUrl: 'ws://127.0.0.1:5001',
     modelPath: 'assets/digital-human.glb',
-    walkSpeed: 200,
+    tourConfigUrl: 'config/tour_route.json',
     screen: {
         width: window.innerWidth,
         height: window.innerHeight
     }
 };
 
-// ==================== 状态管理 ====================
-const state = {
-    mode: 'tour',  // tour | chat | guide
-    currentStation: null,
-    nextStation: null,
-    isSpeaking: false,
-    isWalking: false,
-    wsConnected: false
-};
+// ==================== 全局实例 ====================
+let digitalHumanScene = null;
+let walkController = null;
+let audioPlayer = null;
+let wsClient = null;
+let stateMachine = null;
+let touchHandler = null;
+let tourConfig = null;
 
 // ==================== Three.js 场景 ====================
 class DigitalHumanScene {
@@ -39,14 +42,10 @@ class DigitalHumanScene {
         this.mixer = null;
         this.animations = {};
         this.clock = new THREE.Clock();
-
-        this.currentPosition = { x: -4.5, y: -0.5, z: 0 };
-        this.targetPosition = null;
-        this.isMoving = false;
-
+        
         this.init();
     }
-
+    
     init() {
         // 渲染器
         this.renderer = new THREE.WebGLRenderer({
@@ -58,7 +57,7 @@ class DigitalHumanScene {
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.setSize(CONFIG.screen.width, CONFIG.screen.height);
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
+        
         // 相机
         this.camera = new THREE.PerspectiveCamera(
             35,
@@ -68,54 +67,57 @@ class DigitalHumanScene {
         );
         this.camera.position.set(0, 1.2, 3);
         this.camera.lookAt(0, 0.8, 0);
-
+        
         // 场景
         this.scene = new THREE.Scene();
-
+        
         // 光照
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
         this.scene.add(ambientLight);
-
+        
         const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
         dirLight.position.set(2, 3, 5);
         this.scene.add(dirLight);
-
+        
         // 加载模型
         this.loadModel();
-
+        
         // 窗口resize
         window.addEventListener('resize', () => this.onResize());
-
+        
         // 开始渲染循环
         this.animate();
     }
-
+    
     loadModel() {
         const loader = new GLTFLoader();
-
-        // 尝试加载模型，如果不存在则创建占位符
+        
         loader.load(
             CONFIG.modelPath,
             (gltf) => {
                 this.model = gltf.scene;
                 this.animations = {};
-
-                // 收集动画
+                
                 if (gltf.animations) {
                     this.mixer = new THREE.AnimationMixer(this.model);
                     gltf.animations.forEach(clip => {
                         this.animations[clip.name] = clip;
                     });
                 }
-
-                // 设置初始位置
-                this.model.position.set(this.currentPosition.x, this.currentPosition.y, this.currentPosition.z);
+                
+                this.model.position.set(-4.5, -0.5, 0);
                 this.model.scale.set(0.8, 0.8, 0.8);
-
+                
                 this.scene.add(this.model);
                 this.playAnimation('idle', true);
-
+                
                 console.log('数字人模型加载成功');
+                
+                // 初始化走动控制器
+                if (walkController) {
+                    walkController.setAnimationMixer(this.mixer, this.animations);
+                }
+                
                 this.updateHitbox();
             },
             undefined,
@@ -125,9 +127,8 @@ class DigitalHumanScene {
             }
         );
     }
-
+    
     createPlaceholder() {
-        // 创建简单的占位符模型
         const geometry = new THREE.CylinderGeometry(0.3, 0.3, 1.5, 16);
         const material = new THREE.MeshStandardMaterial({
             color: 0x4CAF50,
@@ -135,21 +136,20 @@ class DigitalHumanScene {
             opacity: 0.8
         });
         this.model = new THREE.Mesh(geometry, material);
-        this.model.position.set(this.currentPosition.x, this.currentPosition.y + 0.75, this.currentPosition.z);
+        this.model.position.set(-4.5, -0.5 + 0.75, 0);
         this.scene.add(this.model);
-
-        // 添加头部
+        
         const headGeometry = new THREE.SphereGeometry(0.25, 16, 16);
         const head = new THREE.Mesh(headGeometry, material);
         head.position.y = 0.9;
         this.model.add(head);
-
+        
         this.updateHitbox();
     }
-
+    
     playAnimation(name, loop = false) {
         if (!this.mixer || !this.animations[name]) return;
-
+        
         const clip = this.animations[name];
         const action = this.mixer.clipAction(clip);
         action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, 1);
@@ -158,384 +158,300 @@ class DigitalHumanScene {
         action.fadeIn(0.3);
         action.play();
     }
-
-    stopAnimation(name) {
-        if (!this.mixer || !this.animations[name]) return;
-
-        const action = this.mixer.clipAction(this.animations[name]);
-        action.fadeOut(0.3);
+    
+    setModelPosition(x, y) {
+        if (this.model) {
+            this.model.position.x = x;
+            this.model.position.y = y;
+            this.updateHitbox();
+        }
     }
-
-    walkTo(x, y, speed = CONFIG.walkSpeed) {
-        this.targetPosition = { x, y, z: 0 };
-        this.isMoving = true;
-
-        // 计算移动方向
-        const direction = x > this.currentPosition.x ? 'right' : 'left';
-
-        // 翻转模型朝向
+    
+    flipModel(direction) {
         if (this.model) {
             this.model.scale.x = direction === 'right' ? 0.8 : -0.8;
         }
-
-        // 播放行走动画
-        this.playAnimation('walk', true);
-
-        console.log(`开始走动: 目标位置 (${x}, ${y})`);
     }
-
-    updateMovement(delta) {
-        if (!this.isMoving || !this.model || !this.targetPosition) return;
-
-        const speed = CONFIG.walkSpeed * delta * 0.01;
-        const dx = this.targetPosition.x - this.currentPosition.x;
-
-        if (Math.abs(dx) < 0.1) {
-            // 到达目标
-            this.currentPosition.x = this.targetPosition.x;
-            this.model.position.x = this.currentPosition.x;
-            this.isMoving = false;
-            this.targetPosition = null;
-
-            // 停止行走动画，切换到idle
-            this.playAnimation('idle', true);
-
-            // 通知后端到达站点
-            if (ws) {
-                ws.send(JSON.stringify({
-                    type: 'arrived_at_station',
-                    station_id: state.currentStation,
-                    timestamp: new Date().toISOString()
-                }));
-            }
-
-            console.log('到达目标位置');
-        } else {
-            // 继续移动
-            const moveX = Math.sign(dx) * speed;
-            this.currentPosition.x += moveX;
-            this.model.position.x = this.currentPosition.x;
-        }
-
-        this.updateHitbox();
-    }
-
+    
     updateHitbox() {
         if (!this.model) return;
-
+        
         const hitbox = document.getElementById('avatar-hitbox');
         const screenPos = this.worldToScreen(this.model.position);
-
+        
         hitbox.style.left = `${screenPos.x - 60}px`;
         hitbox.style.top = `${screenPos.y - 100}px`;
         hitbox.style.width = '120px';
         hitbox.style.height = '200px';
     }
-
+    
     worldToScreen(worldPos) {
         const vector = worldPos.clone();
         vector.project(this.camera);
-
+        
         return {
             x: (vector.x * 0.5 + 0.5) * CONFIG.screen.width,
             y: (-vector.y * 0.5 + 0.5) * CONFIG.screen.height
         };
     }
-
-    setExpression(expression) {
-        // 设置表情（需要模型支持MorphTarget）
-        console.log(`设置表情: ${expression}`);
-    }
-
+    
     onResize() {
         CONFIG.screen.width = window.innerWidth;
         CONFIG.screen.height = window.innerHeight;
-
+        
         this.camera.aspect = CONFIG.screen.width / CONFIG.screen.height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(CONFIG.screen.width, CONFIG.screen.height);
     }
-
+    
     animate() {
         requestAnimationFrame(() => this.animate());
-
+        
         const delta = this.clock.getDelta();
-
-        // 更新动画
+        
         if (this.mixer) {
             this.mixer.update(delta);
         }
-
-        // 更新移动
-        this.updateMovement(delta);
-
-        // 渲染
+        
+        if (walkController) {
+            walkController.update(delta);
+            
+            // 同步模型位置
+            if (walkController.isWalking()) {
+                const pos = walkController.getCurrentPosition();
+                this.setModelPosition(pos.x, pos.y);
+            }
+        }
+        
         this.renderer.render(this.scene, this.camera);
     }
 }
 
-// ==================== WebSocket 通信 ====================
-let ws = null;
-
-function connectWebSocket() {
-    ws = new WebSocket(CONFIG.wsUrl);
-
-    ws.onopen = () => {
+// ==================== 初始化 ====================
+async function init() {
+    console.log('展厅数字人讲解员系统初始化...');
+    
+    // 1. 加载巡讲配置
+    try {
+        const response = await fetch(CONFIG.tourConfigUrl);
+        tourConfig = await response.json();
+        console.log('巡讲配置加载完成');
+    } catch (e) {
+        console.warn('巡讲配置加载失败，使用默认配置');
+        tourConfig = { tour_route: [] };
+    }
+    
+    // 2. 初始化Three.js场景
+    const canvas = document.getElementById('digital-human-canvas');
+    digitalHumanScene = new DigitalHumanScene(canvas);
+    
+    // 3. 初始化音频播放器
+    audioPlayer = new AudioPlayer();
+    audioPlayer.onEnded = () => {
+        console.log('音频播放结束');
+    };
+    
+    // 4. 初始化WebSocket客户端
+    wsClient = new WSClient(CONFIG.wsUrl);
+    wsClient.connect();
+    
+    // 5. 初始化走动控制器
+    walkController = new WalkController(
+        digitalHumanScene.scene,
+        digitalHumanScene.camera,
+        digitalHumanScene.renderer
+    );
+    
+    // 6. 初始化交互状态机
+    stateMachine = new InteractionStateMachine(wsClient, walkController, audioPlayer);
+    
+    // 状态机回调
+    stateMachine.setOnModeChange((data) => {
+        console.log(`模式切换: ${data.from} -> ${data.to}`);
+        updateModeUI(data.to);
+    });
+    
+    stateMachine.setOnInterrupt((data) => {
+        console.log(`打断: ${data.interruptedMode} -> ${data.interrupterMode}`);
+    });
+    
+    stateMachine.setOnTimeout((data) => {
+        console.log('超时:', data);
+    });
+    
+    // 7. 初始化触摸交互处理器
+    touchHandler = new TouchInteractionHandler(stateMachine, wsClient, tourConfig);
+    
+    touchHandler.setOnAvatarClick(() => {
+        console.log('用户点击数字人');
+    });
+    
+    touchHandler.setOnRegionClick((data) => {
+        console.log('用户点击区域:', data.regionId);
+    });
+    
+    // 8. WebSocket消息处理
+    wsClient.setOnMessage((msg) => {
+        handleWSMessage(msg);
+    });
+    
+    wsClient.setOnConnect(() => {
         console.log('WebSocket连接成功');
-        state.wsConnected = true;
-        updateStatusUI();
-    };
-
-    ws.onmessage = (event) => {
-        handleWSMessage(JSON.parse(event.data));
-    };
-
-    ws.onclose = () => {
-        console.log('WebSocket连接关闭');
-        state.wsConnected = false;
-        updateStatusUI();
-
-        // 5秒后重连
-        setTimeout(connectWebSocket, 5000);
-    };
-
-    ws.onerror = (error) => {
-        console.error('WebSocket错误:', error);
-    };
+        updateConnectionUI(true);
+        
+        // 启动巡讲
+        stateMachine.startTour();
+    });
+    
+    wsClient.setOnDisconnect(() => {
+        console.log('WebSocket断开');
+        updateConnectionUI(false);
+    });
+    
+    // 9. 初始化UI
+    initUI();
+    
+    console.log('系统初始化完成');
 }
 
+// ==================== WebSocket消息处理 ====================
 function handleWSMessage(msg) {
     console.log('收到消息:', msg.type);
-
+    
+    // 交给状态机处理
+    if (stateMachine) {
+        stateMachine.handleWSMessage(msg);
+    }
+    
+    // 额外处理
     switch (msg.type) {
         case 'say':
-            // 语音播报
             handleSayMessage(msg);
             break;
-
+        
         case 'walk_to':
-            // 走动指令
             handleWalkMessage(msg);
             break;
-
-        case 'animation':
-            // 动画指令
-            if (digitalHuman) {
-                digitalHuman.playAnimation(msg.name, msg.loop);
-            }
-            break;
-
+        
         case 'tour_status':
-            // 巡讲状态更新
             handleTourStatus(msg);
             break;
-
-        case 'enter_chat_mode':
-            // 进入对话模式
-            enterChatMode();
-            break;
-
-        case 'goto_station':
-            // 前往站点
-            gotoStation(msg.station_id);
+        
+        case 'station_arrived':
+            handleStationArrived(msg);
             break;
     }
 }
 
 function handleSayMessage(msg) {
-    state.isSpeaking = true;
-
-    // 显示站点卡片
-    if (state.currentStation) {
-        showStationCard(msg.text);
+    // 显示讲解内容
+    showStationCard(msg.text);
+    
+    // 播放音频
+    if (msg.audio_url && audioPlayer) {
+        audioPlayer.play(msg.audio_url);
     }
-
+    
     // 播放讲解动画
-    if (digitalHuman) {
-        digitalHuman.playAnimation('talk', true);
-        digitalHuman.setExpression(msg.expression || 'neutral');
+    if (digitalHumanScene) {
+        digitalHumanScene.playAnimation('talk', true);
     }
-
-    // 播放音频（如果有）
-    if (msg.audio_url) {
-        playAudio(msg.audio_url);
-    }
-
+    
     console.log('播报:', msg.text);
 }
 
 function handleWalkMessage(msg) {
-    if (digitalHuman) {
-        digitalHuman.walkTo(msg.x, msg.y, msg.speed);
+    if (walkController) {
+        walkController.moveTo(msg.x, msg.y, msg.speed);
     }
-
-    state.currentStation = msg.station_id;
-    state.isWalking = true;
-    updateStatusUI();
+    
+    // 翻转模型朝向
+    if (digitalHumanScene && msg.face_direction) {
+        digitalHumanScene.flipModel(msg.face_direction);
+    }
+    
+    stateMachine.startWalking({ id: msg.station_id }, null);
 }
 
 function handleTourStatus(msg) {
-    state.currentStation = msg.current_station;
-    state.nextStation = msg.next_station;
-    state.mode = msg.status === 'guiding' ? 'guide' : 'tour';
-    updateStatusUI();
+    updateStatusUI(msg);
 }
 
-function playAudio(url) {
-    const audio = new Audio(url);
-    audio.onended = () => {
-        state.isSpeaking = false;
-        if (digitalHuman) {
-            digitalHuman.playAnimation('idle', true);
-        }
-    };
-    audio.play();
-}
-
-// ==================== 交互控制 ====================
-function enterChatMode() {
-    state.mode = 'chat';
-    updateStatusUI();
-
-    // 显示语音对话面板
-    document.getElementById('voice-panel').classList.add('active');
-}
-
-function exitChatMode() {
-    state.mode = 'tour';
-    updateStatusUI();
-
-    // 隐藏语音对话面板
-    document.getElementById('voice-panel').classList.remove('active');
-
-    // 通知后端恢复巡讲
-    if (ws) {
-        ws.send(JSON.stringify({
-            type: 'tour_control',
-            action: 'resume'
-        }));
+function handleStationArrived(msg) {
+    console.log('到达站点:', msg.station_id);
+    
+    // 更新站点卡片
+    const station = tourConfig?.tour_route?.find(s => s.id === msg.station_id);
+    if (station) {
+        showStationCard(station.name);
     }
 }
 
-function gotoStation(stationId) {
-    if (ws) {
-        ws.send(JSON.stringify({
-            type: 'tour_control',
-            action: 'goto_station',
-            target: stationId
-        }));
+// ==================== UI函数 ====================
+function initUI() {
+    // 语音对话面板关闭按钮
+    const voiceCloseBtn = document.getElementById('voice-close-btn');
+    if (voiceCloseBtn) {
+        voiceCloseBtn.addEventListener('click', () => {
+            if (stateMachine) {
+                stateMachine.exitChat();
+            }
+            document.getElementById('voice-panel').classList.remove('active');
+        });
+    }
+    
+    updateStatusUI({ current_station: '-', next_station: '-' });
+}
+
+function updateModeUI(mode) {
+    const modeText = {
+        'idle': '空闲',
+        'tour': '巡讲中',
+        'guide': '讲解中',
+        'chat': '对话中',
+        'walking': '走动中'
+    };
+    
+    const statusMode = document.getElementById('status-mode');
+    if (statusMode) {
+        statusMode.textContent = modeText[mode] || mode;
+    }
+}
+
+function updateStatusUI(status) {
+    const statusStation = document.getElementById('status-station');
+    const statusNext = document.getElementById('status-next');
+    
+    if (statusStation) {
+        statusStation.textContent = status.current_station || '-';
+    }
+    
+    if (statusNext) {
+        statusNext.textContent = status.next_station || '-';
+    }
+}
+
+function updateConnectionUI(connected) {
+    const statusMode = document.getElementById('status-mode');
+    if (statusMode) {
+        if (!connected) {
+            statusMode.textContent = '连接中...';
+            statusMode.style.color = '#f44336';
+        } else {
+            statusMode.style.color = '#4CAF50';
+        }
     }
 }
 
 function showStationCard(text) {
     const card = document.getElementById('station-card');
-    const title = document.getElementById('station-title');
     const info = document.getElementById('station-info');
-
-    title.textContent = state.currentStation || '讲解中';
-    info.textContent = text.substring(0, 100) + (text.length > 100 ? '...' : '');
-
-    card.classList.add('active');
+    
+    if (card && info) {
+        info.textContent = text.substring(0, 100) + (text.length > 100 ? '...' : '');
+        card.classList.add('active');
+    }
 }
 
-function hideStationCard() {
-    document.getElementById('station-card').classList.remove('active');
-}
-
-function updateStatusUI() {
-    document.getElementById('status-mode').textContent =
-        state.mode === 'tour' ? '巡讲中' :
-        state.mode === 'chat' ? '对话中' : '讲解中';
-
-    document.getElementById('status-station').textContent =
-        state.currentStation || '-';
-
-    document.getElementById('status-next').textContent =
-        state.nextStation || '-';
-}
-
-// ==================== UI 事件绑定 ====================
-function initUI() {
-    // 语音对话按钮
-    document.getElementById('btn-voice').addEventListener('click', () => {
-        if (state.mode === 'chat') {
-            exitChatMode();
-        } else {
-            enterChatMode();
-            // 通知后端暂停巡讲
-            if (ws) {
-                ws.send(JSON.stringify({
-                    type: 'tour_control',
-                    action: 'pause'
-                }));
-            }
-        }
-    });
-
-    // 暂停巡讲按钮
-    document.getElementById('btn-pause').addEventListener('click', () => {
-        const btn = document.getElementById('btn-pause');
-        if (btn.classList.contains('active')) {
-            btn.classList.remove('active');
-            btn.textContent = '暂停巡讲';
-            if (ws) {
-                ws.send(JSON.stringify({
-                    type: 'tour_control',
-                    action: 'resume'
-                }));
-            }
-        } else {
-            btn.classList.add('active');
-            btn.textContent = '继续巡讲';
-            if (ws) {
-                ws.send(JSON.stringify({
-                    type: 'tour_control',
-                    action: 'pause'
-                }));
-            }
-        }
-    });
-
-    // 下一站按钮
-    document.getElementById('btn-next').addEventListener('click', () => {
-        if (ws) {
-            ws.send(JSON.stringify({
-                type: 'tour_control',
-                action: 'next_station'
-            }));
-        }
-    });
-
-    // 点击数字人
-    document.getElementById('avatar-hitbox').addEventListener('click', () => {
-        if (state.mode !== 'chat') {
-            enterChatMode();
-        }
-    });
-
-    // 关闭语音对话面板
-    document.getElementById('voice-close-btn').addEventListener('click', exitChatMode);
-}
-
-// ==================== 初始化 ====================
-let digitalHuman = null;
-
-function init() {
-    // 初始化Three.js场景
-    const canvas = document.getElementById('digital-human-canvas');
-    digitalHuman = new DigitalHumanScene(canvas);
-
-    // 连接WebSocket
-    connectWebSocket();
-
-    // 初始化UI
-    initUI();
-
-    // 更新状态UI
-    updateStatusUI();
-
-    console.log('展厅数字人讲解员系统初始化完成');
-}
-
-// 启动
+// ==================== 启动 ====================
 init();
