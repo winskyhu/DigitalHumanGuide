@@ -1,0 +1,7 @@
+Fay/
+logs/
+models/
+tray/
+*.log
+*.pyc
+__pycache__/

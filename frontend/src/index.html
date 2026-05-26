@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>展厅数字人讲解员</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #1a1a2e;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+
+        /* SCADA页面底层 */
+        #scada-frame {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            border: none;
+        }
+
+        /* 数字人覆盖层 */
+        #digital-human-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* 交互按钮层 */
+        #interaction-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        /* 悬浮按钮组 */
+        .btn-group {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .interaction-btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 25px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .interaction-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .interaction-btn.active {
+            background: rgba(76, 175, 80, 0.4);
+            border-color: #4CAF50;
+        }
+
+        /* 数字人点击热区 */
+        #avatar-hitbox {
+            position: absolute;
+            pointer-events: auto;
+            cursor: pointer;
+            z-index: 4;
+            background: transparent;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        #avatar-hitbox:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* 状态显示 */
+        #status-panel {
+            position: fixed;
+            left: 20px;
+            top: 20px;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            color: white;
+            font-size: 12px;
+            pointer-events: auto;
+            z-index: 5;
+        }
+
+        #status-panel .status-item {
+            margin-bottom: 8px;
+        }
+
+        #status-panel .status-label {
+            color: #888;
+        }
+
+        #status-panel .status-value {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        /* 语音对话面板 */
+        #voice-panel {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            padding: 30px;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 20px;
+            color: white;
+            z-index: 10;
+            display: none;
+            pointer-events: auto;
+        }
+
+        #voice-panel.active {
+            display: block;
+        }
+
+        #voice-panel h3 {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        #voice-wave {
+            width: 100%;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        #voice-result {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            min-height: 60px;
+        }
+
+        #voice-close-btn {
+            width: 100%;
+            padding: 12px;
+            background: #f44336;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* 站点信息卡片 */
+        #station-card {
+            position: fixed;
+            left: 50%;
+            bottom: 150px;
+            transform: translateX(-50%);
+            width: 300px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            color: white;
+            z-index: 5;
+            display: none;
+        }
+
+        #station-card.active {
+            display: block;
+        }
+
+        #station-card h4 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+
+        #station-card .station-info {
+            font-size: 12px;
+            color: #ccc;
+        }
+    </style>
+</head>
+<body>
+    <!-- SCADA监控页面（底层） -->
+    <iframe id="scada-frame" src="scada-demo.html"></iframe>
+
+    <!-- 数字人覆盖层 -->
+    <canvas id="digital-human-canvas"></canvas>
+
+    <!-- 交互按钮层 -->
+    <div id="interaction-layer">
+        <div class="btn-group">
+            <button id="btn-voice" class="interaction-btn">语音对话</button>
+            <button id="btn-pause" class="interaction-btn">暂停巡讲</button>
+            <button id="btn-next" class="interaction-btn">下一站</button>
+            <button id="btn-menu" class="interaction-btn">讲解目录</button>
+        </div>
+    </div>
+
+    <!-- 数字人点击热区 -->
+    <div id="avatar-hitbox"></div>
+
+    <!-- 状态显示面板 -->
+    <div id="status-panel">
+        <div class="status-item">
+            <span class="status-label">当前状态：</span>
+            <span class="status-value" id="status-mode">巡讲中</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">当前站点：</span>
+            <span class="status-value" id="status-station">-</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">下一站点：</span>
+            <span class="status-value" id="status-next">-</span>
+        </div>
+    </div>
+
+    <!-- 语音对话面板 -->
+    <div id="voice-panel">
+        <h3>正在聆听...</h3>
+        <div id="voice-wave"></div>
+        <div id="voice-result">识别结果：-</div>
+        <div id="voice-response">数字人回复：-</div>
+        <button id="voice-close-btn">结束对话</button>
+    </div>
+
+    <!-- 站点信息卡片 -->
+    <div id="station-card">
+        <h4 id="station-title">站点名称</h4>
+        <div class="station-info" id="station-info">正在讲解...</div>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>

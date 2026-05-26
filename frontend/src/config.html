@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数字人讲解员 - 模型配置</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 32px;
+            background: linear-gradient(90deg, #4CAF50, #2196F3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+        }
+
+        .config-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 30px;
+        }
+
+        .config-card h2 {
+            margin-bottom: 20px;
+            font-size: 20px;
+            color: #4CAF50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .config-card h2::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: #4CAF50;
+            border-radius: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+
+        .form-group input::placeholder {
+            color: #666;
+        }
+
+        .form-group small {
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            font-size: 12px;
+            margin-left: auto;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4CAF50;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.error {
+            background: #f44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .test-section {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        .test-section h3 {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 15px;
+        }
+
+        .test-btn {
+            padding: 10px 20px;
+            background: rgba(33, 150, 243, 0.2);
+            border: 1px solid rgba(33, 150, 243, 0.5);
+            border-radius: 6px;
+            color: #2196F3;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .test-btn:hover {
+            background: rgba(33, 150, 243, 0.3);
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: rgba(76, 175, 80, 0.9);
+            border-radius: 8px;
+            color: white;
+            transform: translateX(150%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast.error {
+            background: rgba(244, 67, 54, 0.9);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>数字人讲解员 - 模型配置</h1>
+
+        <div class="config-grid">
+            <!-- LLM配置 -->
+            <div class="config-card">
+                <h2>
+                    大语言模型 (LLM)
+                    <span class="status-indicator">
+                        <span class="status-dot" id="llm-status"></span>
+                        <span id="llm-status-text">未配置</span>
+                    </span>
+                </h2>
+
+                <div class="form-group">
+                    <label>模型提供商</label>
+                    <select id="llm-provider">
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="qwen">通义千问</option>
+                        <option value="glm">智谱GLM</option>
+                        <option value="custom">自定义</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>API Base URL</label>
+                    <input type="text" id="llm-base" placeholder="https://api.deepseek.com/v1">
+                </div>
+
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="password" id="llm-key" placeholder="sk-xxxxxxxx">
+                    <small>您的API密钥将被安全存储</small>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>模型名称</label>
+                        <input type="text" id="llm-model" placeholder="deepseek-chat">
+                    </div>
+                    <div class="form-group">
+                        <label>Temperature</label>
+                        <input type="number" id="llm-temp" value="0.7" min="0" max="2" step="0.1">
+                    </div>
+                </div>
+
+                <div class="test-section">
+                    <h3>连接测试</h3>
+                    <button class="test-btn" onclick="testLLM()">测试连接</button>
+                </div>
+            </div>
+
+            <!-- TTS配置 -->
+            <div class="config-card">
+                <h2>
+                    语音合成 (TTS)
+                    <span class="status-indicator">
+                        <span class="status-dot" id="tts-status"></span>
+                        <span id="tts-status-text">未配置</span>
+                    </span>
+                </h2>
+
+                <div class="form-group">
+                    <label>TTS提供商</label>
+                    <select id="tts-provider">
+                        <option value="edge_tts">Edge-TTS (免费)</option>
+                        <option value="ali_tts">阿里云TTS</option>
+                        <option value="cosyvoice">CosyVoice (本地)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>音色选择</label>
+                    <select id="tts-voice">
+                        <option value="zh-CN-XiaoxiaoNeural">晓晓 (女声)</option>
+                        <option value="zh-CN-YunxiNeural">云希 (男声)</option>
+                        <option value="zh-CN-YunjianNeural">云健 (男声)</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>语速</label>
+                        <select id="tts-speed">
+                            <option value="-20%">慢速</option>
+                            <option value="+0%" selected>正常</option>
+                            <option value="+20%">快速</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>音量</label>
+                        <select id="tts-volume">
+                            <option value="-20%">轻声</option>
+                            <option value="+0%" selected>正常</option>
+                            <option value="+20%">大声</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="test-section">
+                    <h3>语音测试</h3>
+                    <button class="test-btn" onclick="testTTS()">测试语音</button>
+                </div>
+            </div>
+
+            <!-- ASR配置 -->
+            <div class="config-card">
+                <h2>
+                    语音识别 (ASR)
+                    <span class="status-indicator">
+                        <span class="status-dot" id="asr-status"></span>
+                        <span id="asr-status-text">未配置</span>
+                    </span>
+                </h2>
+
+                <div class="form-group">
+                    <label>ASR提供商</label>
+                    <select id="asr-provider">
+                        <option value="funasr">FunASR (本地)</option>
+                        <option value="xunfei">讯飞语音</option>
+                        <option value="whisper">Whisper</option>
+                        <option value="ali_asr">阿里云ASR</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>识别语言</label>
+                    <select id="asr-lang">
+                        <option value="zh">中文</option>
+                        <option value="en">英文</option>
+                        <option value="zh-en">中英混合</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="asr-model-path-group">
+                    <label>模型路径 (本地ASR)</label>
+                    <input type="text" id="asr-model-path" placeholder="models/funasr">
+                </div>
+
+                <div class="test-section">
+                    <h3>识别测试</h3>
+                    <button class="test-btn" onclick="testASR()">测试识别</button>
+                </div>
+            </div>
+
+            <!-- 数字人配置 -->
+            <div class="config-card">
+                <h2>
+                    数字人设置
+                    <span class="status-indicator">
+                        <span class="status-dot" id="avatar-status"></span>
+                        <span id="avatar-status-text">就绪</span>
+                    </span>
+                </h2>
+
+                <div class="form-group">
+                    <label>模型文件</label>
+                    <input type="text" id="avatar-model" placeholder="models/digital-human.glb">
+                </div>
+
+                <div class="form-group">
+                    <label>默认动画</label>
+                    <select id="avatar-default-anim">
+                        <option value="idle">待机 (Idle)</option>
+                        <option value="stand">站立 (Stand)</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>行走速度</label>
+                        <input type="number" id="avatar-walk-speed" value="200" min="50" max="500">
+                    </div>
+                    <div class="form-group">
+                        <label>模型缩放</label>
+                        <input type="number" id="avatar-scale" value="0.8" min="0.5" max="2" step="0.1">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>讲解员人设</label>
+                    <textarea id="avatar-persona" rows="4" placeholder="请输入数字人的角色设定...">你是XX公司展厅的智能讲解员，名叫"小智"。你的职责是为参观者讲解SCADA系统各区域的监控内容。</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-secondary" onclick="resetConfig()">重置配置</button>
+            <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // 加载配置
+        async function loadConfig() {
+            try {
+                const response = await fetch('/api/config');
+                const config = await response.json();
+
+                // 填充表单
+                document.getElementById('llm-provider').value = config.llm?.provider || 'deepseek';
+                document.getElementById('llm-base').value = config.llm?.api_base || '';
+                document.getElementById('llm-model').value = config.llm?.model || 'deepseek-chat';
+                document.getElementById('llm-temp').value = config.llm?.temperature || 0.7;
+
+                document.getElementById('tts-provider').value = config.tts?.provider || 'edge_tts';
+                document.getElementById('tts-voice').value = config.tts?.voice || 'zh-CN-XiaoxiaoNeural';
+                document.getElementById('tts-speed').value = config.tts?.speed || '+0%';
+                document.getElementById('tts-volume').value = config.tts?.volume || '+0%';
+
+                document.getElementById('asr-provider').value = config.asr?.provider || 'funasr';
+                document.getElementById('asr-lang').value = config.asr?.language || 'zh';
+                document.getElementById('asr-model-path').value = config.asr?.model_path || '';
+
+                document.getElementById('avatar-model').value = config.digital_human?.model_path || '';
+                document.getElementById('avatar-default-anim').value = config.digital_human?.default_animation || 'idle';
+                document.getElementById('avatar-walk-speed').value = config.digital_human?.walk_speed || 200;
+                document.getElementById('avatar-scale').value = config.digital_human?.scale || 0.8;
+
+                updateStatusIndicators(config);
+            } catch (error) {
+                showToast('加载配置失败', 'error');
+            }
+        }
+
+        // 保存配置
+        async function saveConfig() {
+            const config = {
+                llm: {
+                    provider: document.getElementById('llm-provider').value,
+                    api_base: document.getElementById('llm-base').value,
+                    api_key: document.getElementById('llm-key').value,
+                    model: document.getElementById('llm-model').value,
+                    temperature: parseFloat(document.getElementById('llm-temp').value)
+                },
+                tts: {
+                    provider: document.getElementById('tts-provider').value,
+                    voice: document.getElementById('tts-voice').value,
+                    speed: document.getElementById('tts-speed').value,
+                    volume: document.getElementById('tts-volume').value
+                },
+                asr: {
+                    provider: document.getElementById('asr-provider').value,
+                    language: document.getElementById('asr-lang').value,
+                    model_path: document.getElementById('asr-model-path').value
+                },
+                digital_human: {
+                    model_path: document.getElementById('avatar-model').value,
+                    default_animation: document.getElementById('avatar-default-anim').value,
+                    walk_speed: parseInt(document.getElementById('avatar-walk-speed').value),
+                    scale: parseFloat(document.getElementById('avatar-scale').value),
+                    persona: document.getElementById('avatar-persona').value
+                }
+            };
+
+            try {
+                const response = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+
+                if (response.ok) {
+                    showToast('配置保存成功');
+                    updateStatusIndicators(config);
+                } else {
+                    showToast('保存失败', 'error');
+                }
+            } catch (error) {
+                showToast('保存失败: ' + error.message, 'error');
+            }
+        }
+
+        // 重置配置
+        function resetConfig() {
+            if (confirm('确定要重置所有配置吗？')) {
+                loadConfig();
+                showToast('配置已重置');
+            }
+        }
+
+        // 更新状态指示器
+        function updateStatusIndicators(config) {
+            updateStatus('llm', config.llm?.api_key);
+            updateStatus('tts', config.tts?.provider);
+            updateStatus('asr', config.asr?.provider);
+            updateStatus('avatar', config.digital_human?.model_path);
+        }
+
+        function updateStatus(type, value) {
+            const dot = document.getElementById(`${type}-status`);
+            const text = document.getElementById(`${type}-status-text`);
+
+            if (value) {
+                dot.classList.remove('error');
+                text.textContent = '已配置';
+            } else {
+                dot.classList.add('error');
+                text.textContent = '未配置';
+            }
+        }
+
+        // 测试功能
+        async function testLLM() {
+            showToast('正在测试LLM连接...');
+            // TODO: 实现LLM测试
+        }
+
+        async function testTTS() {
+            showToast('正在测试TTS...');
+            // TODO: 实现TTS测试
+        }
+
+        async function testASR() {
+            showToast('正在测试ASR...');
+            // TODO: 实现ASR测试
+        }
+
+        // 显示提示
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 页面加载时读取配置
+        loadConfig();
+    </script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCADA监控演示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: 'Microsoft YaHei', sans-serif;
+            color: white;
+            min-height: 100vh;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding: 20px;
+            height: 100vh;
+        }
+
+        .region {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .region-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .region-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .region-status {
+            padding: 5px 15px;
+            background: #4CAF50;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .region-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .data-card {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .data-label {
+            color: #888;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .data-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+
+        .data-unit {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .chart-placeholder {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+        }
+
+        .device-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .device-item {
+            padding: 8px 15px;
+            background: rgba(76, 175, 80, 0.2);
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        .device-item.warning {
+            background: rgba(255, 152, 0, 0.2);
+        }
+
+        .device-item.error {
+            background: rgba(244, 67, 54, 0.2);
+        }
+
+        /* 区域标识 */
+        .region-1 { border-left: 4px solid #4CAF50; }
+        .region-2 { border-left: 4px solid #2196F3; }
+        .region-3 { border-left: 4px solid #FF9800; }
+        .region-4 { border-left: 4px solid #9C27B0; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 区域1：生产监控 -->
+        <div class="region region-1" id="region-production">
+            <div class="region-header">
+                <span class="region-title">生产监控区</span>
+                <span class="region-status">正常运行</span>
+            </div>
+            <div class="region-content">
+                <div class="data-card">
+                    <div class="data-label">当前产量</div>
+                    <div class="data-value" id="production-output">1,234<span class="data-unit">件</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">运行设备</div>
+                    <div class="data-value" id="device-count">12<span class="data-unit">台</span></div>
+                </div>
+                <div class="device-list">
+                    <div class="device-item">生产线A</div>
+                    <div class="device-item">生产线B</div>
+                    <div class="device-item warning">生产线C</div>
+                    <div class="device-item">生产线D</div>
+                </div>
+                <div class="chart-placeholder">产量趋势图</div>
+            </div>
+        </div>
+
+        <!-- 区域2：能耗分析 -->
+        <div class="region region-2" id="region-energy">
+            <div class="region-header">
+                <span class="region-title">能耗分析区</span>
+                <span class="region-status">节能模式</span>
+            </div>
+            <div class="region-content">
+                <div class="data-card">
+                    <div class="data-label">电力消耗</div>
+                    <div class="data-value" id="power-value">256<span class="data-unit">kW</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">用水量</div>
+                    <div class="data-value" id="water-value">45<span class="data-unit">吨</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">天然气</div>
+                    <div class="data-value" id="gas-value">120<span class="data-unit">m³</span></div>
+                </div>
+                <div class="chart-placeholder">能耗分布图</div>
+            </div>
+        </div>
+
+        <!-- 区域3：安全监控 -->
+        <div class="region region-3" id="region-safety">
+            <div class="region-header">
+                <span class="region-title">安全监控区</span>
+                <span class="region-status">安全</span>
+            </div>
+            <div class="region-content">
+                <div class="data-card">
+                    <div class="data-label">今日告警</div>
+                    <div class="data-value" id="alarm-count">0<span class="data-unit">条</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">视频监控</div>
+                    <div class="data-value" id="camera-count">24<span class="data-unit">路</span></div>
+                </div>
+                <div class="device-list">
+                    <div class="device-item">火灾报警</div>
+                    <div class="device-item">气体检测</div>
+                    <div class="device-item">门禁系统</div>
+                    <div class="device-item">视频监控</div>
+                </div>
+                <div class="chart-placeholder">安全状态图</div>
+            </div>
+        </div>
+
+        <!-- 区域4：设备运维 -->
+        <div class="region region-4" id="region-maintenance">
+            <div class="region-header">
+                <span class="region-title">设备运维区</span>
+                <span class="region-status">预测维护</span>
+            </div>
+            <div class="region-content">
+                <div class="data-card">
+                    <div class="data-label">设备健康度</div>
+                    <div class="data-value" id="health-value">98<span class="data-unit">%</span></div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">待处理任务</div>
+                    <div class="data-value" id="pending-tasks">3<span class="data-unit">项</span></div>
+                </div>
+                <div class="device-list">
+                    <div class="device-item">定期保养</div>
+                    <div class="device-item warning">故障维修</div>
+                    <div class="device-item">设备升级</div>
+                </div>
+                <div class="chart-placeholder">维护计划图</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟数据更新
+        function updateData() {
+            document.getElementById('production-output').innerHTML =
+                Math.floor(Math.random() * 500 + 1000) + '<span class="data-unit">件</span>';
+            document.getElementById('power-value').innerHTML =
+                Math.floor(Math.random() * 100 + 200) + '<span class="data-unit">kW</span>';
+        }
+
+        setInterval(updateData, 5000);
+    </script>
+</body>
+</html>

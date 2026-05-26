@@ -1,0 +1,91 @@
+{
+    "tour_route": [
+        {
+            "id": "station_1",
+            "name": "生产监控区",
+            "x": 400,
+            "y": 850,
+            "face_direction": "right",
+            "content_key": "production_intro",
+            "duration": 60,
+            "scada_region": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 800,
+                "y2": 760
+            },
+            "data_template": {
+                "device_count": "scada.production.device_count",
+                "daily_output": "scada.production.daily_output",
+                "growth_rate": "scada.production.growth_rate"
+            }
+        },
+        {
+            "id": "station_2",
+            "name": "能耗分析区",
+            "x": 1400,
+            "y": 850,
+            "face_direction": "left",
+            "content_key": "energy_intro",
+            "duration": 45,
+            "scada_region": {
+                "x1": 800,
+                "y1": 0,
+                "x2": 2200,
+                "y2": 760
+            },
+            "data_template": {
+                "power_consumption": "scada.energy.power",
+                "water_consumption": "scada.energy.water",
+                "gas_consumption": "scada.energy.gas"
+            }
+        },
+        {
+            "id": "station_3",
+            "name": "安全监控区",
+            "x": 2400,
+            "y": 850,
+            "face_direction": "right",
+            "content_key": "safety_intro",
+            "duration": 50,
+            "scada_region": {
+                "x1": 2200,
+                "y1": 0,
+                "x2": 3200,
+                "y2": 760
+            },
+            "data_template": {
+                "alarm_count": "scada.safety.alarm_count",
+                "camera_count": "scada.safety.camera_count"
+            }
+        },
+        {
+            "id": "station_4",
+            "name": "设备运维区",
+            "x": 3400,
+            "y": 850,
+            "face_direction": "left",
+            "content_key": "maintenance_intro",
+            "duration": 55,
+            "scada_region": {
+                "x1": 3200,
+                "y1": 0,
+                "x2": 3840,
+                "y2": 760
+            },
+            "data_template": {
+                "device_health": "scada.maintenance.device_health",
+                "pending_tasks": "scada.maintenance.pending_tasks"
+            }
+        }
+    ],
+    "walk_speed": 200,
+    "transition_pause": 2,
+    "loop": true,
+    "screen_config": {
+        "width": 3840,
+        "height": 960,
+        "walk_area_y_min": 760,
+        "walk_area_y_max": 960
+    }
+}
